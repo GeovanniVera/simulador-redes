@@ -1,6 +1,11 @@
-node_modules
-dist
-dist-ssr
+ui/node_modules
+ui/dist
+ui/dist-ssr
 *.local
 .DS_Store
 npm-debug.log*
+core/target/
+*.db
+*.db-shm
+*.db-wal
+core/src-tauri/gen/schemas/

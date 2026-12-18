@@ -1,0 +1,381 @@
+# Catálogo oficial de Hardware e Infraestructura · NetPulse IT
+
+# ---------------------------------------------------------------------------
+# GABINETES / CHASIS (Explícitos: Torre PC vs Rack Servidor)
+# ---------------------------------------------------------------------------
+
+[[items]]
+id = "chassis-desktop-atx"
+name = "Gabinete Torre ATX / Micro-ATX"
+kind = "CHASSIS"
+description = "Gabinete de escritorio para estaciones de trabajo (soporta ATX/mATX y 2 bahías SATA)."
+cost = 65
+[items.component]
+component_type = "CHASSIS"
+kind = "DESKTOP_TOWER"
+supported_form_factors = ["ATX", "MATX"]
+psu_form_factor = "ATX"
+drive_bays_sata = 2
+
+[[items]]
+id = "chassis-rack-2u"
+name = "Chasis Rack 2U Enterprise"
+kind = "CHASSIS"
+description = "Chasis metálico para montaje en rack de 19\" (4 bahías SATA y fuente redundante)."
+cost = 190
+[items.component]
+component_type = "CHASSIS"
+kind = "RACK_SERVER"
+supported_form_factors = ["RACK2U", "ATX"]
+psu_form_factor = "RACK_REDUNDANT"
+drive_bays_sata = 4
+rack_units = 2
+
+# ---------------------------------------------------------------------------
+# PLACAS BASE (PCB / Motherboards)
+# ---------------------------------------------------------------------------
+
+[[items]]
+id = "mb-desktop-b560"
+name = "Placa Base ASUS Prime B560 (LGA1200 / DDR4)"
+kind = "MOTHERBOARD"
+description = "PCB Micro-ATX para PC: 4 slots DDR4, 1 PCIe, 2 SATA, 1 M.2 NVMe y 1 NIC 1GbE."
+cost = 120
+[items.component]
+component_type = "MOTHERBOARD"
+form_factor = "MATX"
+socket = "LGA1200"
+ram_type = "DDR4"
+ram_slots = 4
+max_ram_mb = 65536
+pcie_slots = 1
+sata_slots = 2
+nvme_slots = 1
+onboard_nics = 1
+onboard_nic_speed_mbps = 1000
+tdp_watts = 35
+
+[[items]]
+id = "mb-server-xeon-c256"
+name = "Placa Servidor Supermicro X12 (LGA1200 / DDR4 ECC)"
+kind = "MOTHERBOARD"
+description = "PCB Rack 2U para Xeon: 4 slots DDR4 ECC, 3 PCIe, 4 SATA, 2 M.2 NVMe y 2 NICs 1GbE."
+cost = 290
+[items.component]
+component_type = "MOTHERBOARD"
+form_factor = "RACK2U"
+socket = "LGA1200"
+ram_type = "DDR4_ECC"
+ram_slots = 4
+max_ram_mb = 131072
+pcie_slots = 3
+sata_slots = 4
+nvme_slots = 2
+onboard_nics = 2
+onboard_nic_speed_mbps = 1000
+tdp_watts = 55
+
+# ---------------------------------------------------------------------------
+# PROCESADORES (CPU)
+# ---------------------------------------------------------------------------
+
+[[items]]
+id = "cpu-i5-11400"
+name = "CPU Intel Core i5-11400 (6C @ 2.6 GHz)"
+kind = "CPU"
+description = "Procesador de escritorio LGA1200 (6 núcleos, sin soporte ECC)."
+cost = 185
+cpu_cores_set = 6
+cpu_mhz_set = 2600
+[items.component]
+component_type = "CPU"
+socket = "LGA1200"
+cores = 6
+mhz = 2600
+tdp_watts = 65
+supports_ecc = false
+
+[[items]]
+id = "cpu-xeon-4c"
+name = "CPU Intel Xeon E-2324G (4C @ 3.1 GHz)"
+kind = "CPU"
+description = "Procesador servidor LGA1200 con soporte ECC (4 núcleos @ 3100 MHz)."
+cost = 260
+cpu_cores_set = 4
+cpu_mhz_set = 3100
+[items.component]
+component_type = "CPU"
+socket = "LGA1200"
+cores = 4
+mhz = 3100
+tdp_watts = 80
+supports_ecc = true
+
+[[items]]
+id = "cpu-epyc-8c"
+name = "CPU AMD EPYC 4364P (8C @ 3.5 GHz)"
+kind = "CPU"
+description = "Procesador servidor SP3 con soporte ECC (8 núcleos @ 3500 MHz)."
+cost = 540
+cpu_cores_set = 8
+cpu_mhz_set = 3500
+[items.component]
+component_type = "CPU"
+socket = "SP3"
+cores = 8
+mhz = 3500
+tdp_watts = 120
+supports_ecc = true
+
+# ---------------------------------------------------------------------------
+# MEMORIA RAM (Diferenciación real DDR4 vs DDR4 ECC)
+# ---------------------------------------------------------------------------
+
+[[items]]
+id = "ram-kingston-2g"
+name = "RAM Kingston ValueRAM 2 GB DDR4"
+kind = "RAM"
+description = "Módulo DDR4 estándar (+2048 MB) para estaciones de trabajo."
+cost = 75
+ram_delta_mb = 2048
+[items.component]
+component_type = "RAM"
+ram_type = "DDR4"
+capacity_mb = 2048
+speed_mhz = 2666
+tdp_watts = 4
+
+[[items]]
+id = "ram-kingston-8g-ddr4"
+name = "RAM Kingston Fury 8 GB DDR4"
+kind = "RAM"
+description = "Módulo DDR4 estándar (+8192 MB) para PCs de alto rendimiento."
+cost = 140
+ram_delta_mb = 8192
+[items.component]
+component_type = "RAM"
+ram_type = "DDR4"
+capacity_mb = 8192
+speed_mhz = 3200
+tdp_watts = 5
+
+[[items]]
+id = "ram-samsung-4g"
+name = "RAM Samsung ECC 4 GB DDR4"
+kind = "RAM"
+description = "Memoria servidor ECC (+4096 MB) con corrección de errores."
+cost = 150
+ram_delta_mb = 4096
+[items.component]
+component_type = "RAM"
+ram_type = "DDR4_ECC"
+capacity_mb = 4096
+speed_mhz = 3200
+tdp_watts = 5
+
+[[items]]
+id = "ram-samsung-16g"
+name = "RAM Samsung ECC 16 GB DDR4"
+kind = "RAM"
+description = "Memoria servidor ECC (+16384 MB) para bases de datos y virtualización."
+cost = 480
+ram_delta_mb = 16384
+[items.component]
+component_type = "RAM"
+ram_type = "DDR4_ECC"
+capacity_mb = 16384
+speed_mhz = 3200
+tdp_watts = 7
+
+# ---------------------------------------------------------------------------
+# ALMACENAMIENTO (Dispositivos reales de arranque)
+# ---------------------------------------------------------------------------
+
+[[items]]
+id = "hdd-seagate-1t"
+name = "HDD Seagate Barracuda 1 TB SATA"
+kind = "STORAGE"
+description = "Disco mecánico SATA de 1 TB (150 MB/s) para almacenamiento masivo."
+cost = 55
+[items.component]
+component_type = "STORAGE"
+interface = "SATA_HDD"
+capacity_gb = 1000
+read_mbps = 150
+tdp_watts = 8
+
+[[items]]
+id = "ssd-kingston-240g"
+name = "SSD Kingston A400 240 GB SATA"
+kind = "STORAGE"
+description = "Unidad de estado sólido SATA (500 MB/s) ideal para arranque de sistema."
+cost = 45
+[items.component]
+component_type = "STORAGE"
+interface = "SATA_SSD"
+capacity_gb = 240
+read_mbps = 500
+tdp_watts = 3
+
+[[items]]
+id = "nvme-samsung-500g"
+name = "SSD Samsung 980 500 GB M.2 NVMe"
+kind = "STORAGE"
+description = "Unidad NVMe PCIe de alta velocidad (3100 MB/s) para servidores y bases de datos."
+cost = 95
+[items.component]
+component_type = "STORAGE"
+interface = "M2_NVME"
+capacity_gb = 500
+read_mbps = 3100
+tdp_watts = 5
+
+# ---------------------------------------------------------------------------
+# FUENTES DE PODER (PSU)
+# ---------------------------------------------------------------------------
+
+[[items]]
+id = "psu-atx-200w"
+name = "Fuente ATX Genérica 150W"
+kind = "PSU"
+description = "Fuente ATX básica de 150W (cuidado con equipos de alto consumo)."
+cost = 25
+[items.component]
+component_type = "PSU"
+watts = 150
+form_factor = "ATX"
+
+[[items]]
+id = "psu-atx-450w"
+name = "Fuente EVGA 450W 80+ Bronze ATX"
+kind = "PSU"
+description = "Fuente ATX confiable de 450W para estaciones de trabajo."
+cost = 60
+[items.component]
+component_type = "PSU"
+watts = 450
+form_factor = "ATX"
+
+[[items]]
+id = "psu-rack-650w"
+name = "Fuente Redundante Rack 650W 80+ Gold"
+kind = "PSU"
+description = "Fuente de alimentación Rack 2U de 650W para servidores Xeon."
+cost = 180
+[items.component]
+component_type = "PSU"
+watts = 650
+form_factor = "RACK_REDUNDANT"
+
+# ---------------------------------------------------------------------------
+# TARJETAS DE RED (NIC PCIe)
+# ---------------------------------------------------------------------------
+
+[[items]]
+id = "nic-realtek-100m"
+name = "NIC Realtek Fast Ethernet 100 Mbps"
+kind = "NIC"
+description = "Tarjeta PCIe básica 100 Mbps para estaciones sin carga pesada."
+cost = 35
+nic_speed_mbps = 100
+[items.component]
+component_type = "NIC"
+speed_mbps = 100
+tdp_watts = 4
+
+[[items]]
+id = "nic-intel-1g"
+name = "NIC Intel I210-T1 Gigabit PCIe"
+kind = "NIC"
+description = "Tarjeta de red 1000 Mbps confiable para servidores y enlaces troncales."
+cost = 110
+nic_speed_mbps = 1000
+[items.component]
+component_type = "NIC"
+speed_mbps = 1000
+tdp_watts = 6
+
+[[items]]
+id = "nic-mellanox-10g"
+name = "NIC Mellanox ConnectX 10 GbE SFP+"
+kind = "NIC"
+description = "Interfaz de 10 Gbps para backbones y servidores críticos."
+cost = 320
+nic_speed_mbps = 10000
+[items.component]
+component_type = "NIC"
+speed_mbps = 10000
+tdp_watts = 15
+
+# ---------------------------------------------------------------------------
+# APPLIANCES CERRADOS (Routers y Switches de 1 pieza) y Prearmados
+# ---------------------------------------------------------------------------
+
+[[items]]
+id = "rack-12u"
+name = "Gabinete Rack 12U Estándar (19\")"
+kind = "RACK"
+description = "Armario Rack de 12 unidades con rieles, regleta PDU AC y puerto KVM."
+cost = 380
+
+[[items]]
+id = "srv-rack-2u"
+name = "Servidor Dell PowerEdge R350 (2U)"
+kind = "SERVER"
+description = "Servidor rack prearmado 2C / 2 GB RAM / 2 slots NIC. Listo para montar."
+cost = 780
+[items.hardware]
+cpu_cores = 2
+cpu_mhz = 2800
+ram_mb = 2048
+base_os_ram_mb = 512
+nic_slots = 2
+cost = 780
+
+[[items]]
+id = "sw-tp-8p"
+name = "Switch TP-Link TL-SG108E (8 puertos 1GbE)"
+kind = "SWITCH"
+description = "Switch Capa 2 compacto de 8 puertos Gigabit (equipo cerrado de 1 pieza)."
+cost = 190
+[items.hardware]
+cpu_cores = 1
+cpu_mhz = 800
+ram_mb = 256
+base_os_ram_mb = 64
+nic_slots = 8
+cost = 190
+
+[[items]]
+id = "router-mikrotik-4p"
+name = "Router MikroTik RB4011 (4 puertos 1GbE)"
+kind = "ROUTER"
+description = "Router Gigabit de 4 puertos (equipo cerrado de 1 pieza) para segmentar subredes y VLANs."
+cost = 340
+[items.hardware]
+cpu_cores = 4
+cpu_mhz = 1400
+ram_mb = 1024
+base_os_ram_mb = 256
+nic_slots = 4
+cost = 340
+
+# ---------------------------------------------------------------------------
+# CABLEADO
+# ---------------------------------------------------------------------------
+
+[[items]]
+id = "cable-cat5e-100m"
+name = "Cable Patch Cat5e (100 Mbps)"
+kind = "CABLE"
+description = "Cableado económico limitado a 100 Mbps."
+cost = 15
+link_bandwidth_mbps = 100
+
+[[items]]
+id = "cable-cat6-1g"
+name = "Cable Patch Cat6 UTP (1 Gbps)"
+kind = "CABLE"
+description = "Cableado estándar Gigabit para enlaces de servidor y estaciones."
+cost = 35
+link_bandwidth_mbps = 1000
