@@ -1,13 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useGameStore, type BrowserTab } from '../../store';
 import type { AssetCategory } from '../../types/domain';
-import { DirectoryApp } from './DirectoryApp';
 
 const TAB_URLS: Record<BrowserTab, string> = {
   home: 'about:newtab',
   tickets: 'https://tickets.empresa.local/cola',
   inventory: 'https://almacen.empresa.local/activos',
-  directory: 'https://directorio.empresa.local/activos',
+  directory: 'about:newtab',
   services: 'https://servicios.empresa.local/estado',
   store: 'https://tienda.proveedor.com/hardware',
 };
@@ -15,7 +14,6 @@ const TAB_URLS: Record<BrowserTab, string> = {
 const BOOKMARKS: { id: BrowserTab; label: string }[] = [
   { id: 'tickets', label: 'Tickets' },
   { id: 'inventory', label: 'Almacén' },
-  { id: 'directory', label: 'Directorio' },
   { id: 'services', label: 'Servicios' },
   { id: 'store', label: 'Tienda' },
 ];
@@ -23,7 +21,6 @@ const BOOKMARKS: { id: BrowserTab; label: string }[] = [
 const SHORTCUTS: { id: BrowserTab; label: string; domain: string; abbr: string; color: string }[] = [
   { id: 'tickets', label: 'Tickets', domain: 'tickets.empresa.local', abbr: 'TK', color: '#2563eb' },
   { id: 'inventory', label: 'Almacén IT', domain: 'almacen.empresa.local', abbr: 'AL', color: '#059669' },
-  { id: 'directory', label: 'Directorio', domain: 'directorio.empresa.local', abbr: 'DR', color: '#7c3aed' },
   { id: 'services', label: 'Servicios', domain: 'servicios.empresa.local', abbr: 'SV', color: '#d97706' },
   { id: 'store', label: 'TechSupply', domain: 'tienda.proveedor.com', abbr: 'TS', color: '#dc2626' },
 ];
@@ -41,9 +38,6 @@ function resolveUrlToTab(rawInput: string): { tab: BrowserTab | null; normalized
   }
   if (host === 'almacen.empresa.local' || host === 'almacen') {
     return { tab: 'inventory', normalizedUrl: TAB_URLS.inventory, badDomain: '' };
-  }
-  if (host === 'directorio.empresa.local' || host === 'directorio') {
-    return { tab: 'directory', normalizedUrl: TAB_URLS.directory, badDomain: '' };
   }
   if (host === 'servicios.empresa.local' || host === 'servicios') {
     return { tab: 'services', normalizedUrl: TAB_URLS.services, badDomain: '' };
@@ -98,8 +92,6 @@ export function BrowserApp() {
   const installAsset = useGameStore((s) => s.installAsset);
   const uninstallAsset = useGameStore((s) => s.uninstallAsset);
   const mountRackAsset = useGameStore((s) => s.mountRackAsset);
-  const openWindow = useGameStore((s) => s.openWindow);
-  const setTopologyLayer = useGameStore((s) => s.setTopologyLayer);
 
   const [history, setHistory] = useState<BrowserTab[]>(['home']);
   const [historyIndex, setHistoryIndex] = useState(0);
@@ -656,16 +648,6 @@ export function BrowserApp() {
                 >
                   Trazabilidad ({assets.length})
                 </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => {
-                    setTopologyLayer('physical');
-                    openWindow('topology');
-                  }}
-                >
-                  Ir a Sala de Racks
-                </button>
               </div>
             </div>
 
@@ -820,17 +802,9 @@ export function BrowserApp() {
                                 </button>
                               )}
                             {asset.status === 'IN_STOCK' && asset.category === 'CABLE' && (
-                              <button
-                                type="button"
-                                className="btn btn-secondary"
-                                style={{ padding: '3px 8px', fontSize: '11px' }}
-                                onClick={() => {
-                                  setTopologyLayer('physical');
-                                  openWindow('topology');
-                                }}
-                              >
-                                Cablear en IT
-                              </button>
+                              <span className="muted-text mono" style={{ fontSize: '10.5px' }}>
+                                Cablear en Sala de Servidores (2D)
+                              </span>
                             )}
                             {asset.status === 'INSTALLED' &&
                               (asset.category === 'RAM' || asset.category === 'NIC') && (
@@ -855,8 +829,6 @@ export function BrowserApp() {
             </div>
           </div>
         )}
-
-        {browserTab === 'directory' && <DirectoryApp />}
 
         {browserTab === 'services' && (
           <div className="placeholder-view">

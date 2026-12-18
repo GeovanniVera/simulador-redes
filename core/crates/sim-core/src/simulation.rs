@@ -74,12 +74,20 @@ pub struct NetworkSimulation {
 }
 
 fn default_racks() -> Vec<ServerRack> {
-    vec![ServerRack {
-        id: "rack-01".into(),
-        name: "Rack Principal 12U".into(),
-        units: 12,
-        asset_id: None,
-    }]
+    vec![
+        ServerRack {
+            id: "rack-01".into(),
+            name: "Rack A1 · MDF (PB)".into(),
+            units: 12,
+            asset_id: None,
+        },
+        ServerRack {
+            id: "rack-c1".into(),
+            name: "Rack C1 · IDF-2 (P2)".into(),
+            units: 12,
+            asset_id: None,
+        },
+    ]
 }
 
 fn default_next_rack_seq() -> u32 {
@@ -338,8 +346,65 @@ impl NetworkSimulation {
         {
             n.rack_u = Some(3);
         }
+        if !self.racks.iter().any(|r| r.id == "rack-c1") {
+            self.racks.push(ServerRack {
+                id: "rack-c1".into(),
+                name: "Rack C1 · IDF-2 (P2)".into(),
+                units: 12,
+                asset_id: None,
+            });
+        }
+        let seed = create_seed_simulation();
+        for node_id in ["sw-acc-01", "sw-acc-02"] {
+            if !self.nodes.contains_key(node_id)
+                && let Some(seed_node) = seed.nodes.get(node_id)
+            {
+                self.nodes.insert(node_id.to_string(), seed_node.clone());
+                self.node_order.push(node_id.to_string());
+            }
+        }
+        for link_id in ["link-core-acc01", "link-core-acc02"] {
+            if !self.links.contains_key(link_id)
+                && let Some(seed_link) = seed.links.get(link_id)
+            {
+                self.links.insert(link_id.to_string(), seed_link.clone());
+                self.link_order.push(link_id.to_string());
+            }
+        }
+        // Migrate legacy client links from sw-core to local access switch sw-acc-01
+        for link_id in ["link-sw-pc04", "link-sw-pc05"] {
+            if let Some(link) = self.links.get_mut(link_id)
+                && link.from == "sw-core"
+            {
+                link.from = "sw-acc-01".into();
+                if link.name.contains("Switch Core") {
+                    link.name = link.name.replace("Switch Core", "SW-ACC-01");
+                }
+            }
+        }
+        // Migrate legacy pc-04 owner ("Ana G." -> "Ing. Mendoza")
+        if let Some(pc04) = self.nodes.get_mut("pc-04")
+            && pc04.name.contains("Ana G.")
+        {
+            pc04.name = "PC-04 · Ing. Mendoza".into();
+            pc04.employee_id = Some("emp-mendoza".into());
+            pc04.description = Some("Estación de trabajo del Ing. Mendoza (Dirección / Jefe)".into());
+        }
+        for emp in self.employees.values_mut() {
+            if emp.node_id == "pc-04" && emp.name == "Ana García" {
+                emp.name = "Ing. Mendoza".into();
+                emp.role = "Director / Jefe".into();
+                emp.department = "Dirección".into();
+            }
+        }
+        for asset in &mut self.assets {
+            if asset.assigned_node_id.as_deref() == Some("pc-04")
+                && asset.assigned_node_name.as_deref() == Some("PC-04 · Ana G.")
+            {
+                asset.assigned_node_name = Some("PC-04 · Ing. Mendoza".into());
+            }
+        }
         if self.assets.is_empty() {
-            let seed = create_seed_simulation();
             self.seed_assets(seed.assets().to_vec());
         }
     }
@@ -1344,6 +1409,7 @@ impl NetworkSimulation {
             }
         }
 
+        let mut returned_asset = false;
         for asset in &mut self.assets {
             if asset.category == AssetCategory::Cable
                 && asset.status == AssetStatus::Installed
@@ -1354,8 +1420,33 @@ impl NetworkSimulation {
                 asset.assigned_node_id = None;
                 asset.assigned_node_name = None;
                 asset.installed_at = None;
+                returned_asset = true;
                 break;
             }
+        }
+        if !returned_asset {
+            let id = format!("AST-{:04}", self.next_asset_seq);
+            self.next_asset_seq += 1;
+            self.assets.push(AssetRecord {
+                id,
+                catalog_id: "cable-cat6-1g".into(),
+                name: "Cable Patch Cat6 UTP (1 Gbps)".into(),
+                category: AssetCategory::Cable,
+                specs_summary: format!("Enlace {} Mbps", link.bandwidth_mbps),
+                cost: 35,
+                status: AssetStatus::InStock,
+                assigned_node_id: None,
+                assigned_node_name: None,
+                purchased_at: "Preinstalado".into(),
+                installed_at: None,
+                ram_delta_mb: None,
+                cpu_cores_set: None,
+                cpu_mhz_set: None,
+                nic_speed_mbps: None,
+                link_bandwidth_mbps: Some(link.bandwidth_mbps),
+                hardware: None,
+                component: None,
+            });
         }
 
         self.recompute_all_node_statuses();
@@ -2323,10 +2414,10 @@ pub fn create_seed_simulation() -> NetworkSimulation {
         NetworkNode {
             id: "isp-telinfra".into(),
             hostname: "isp-telinfra".into(),
-            name: "TelInfra".into(),
+            name: "TelInfra · ODF (B1)".into(),
             node_type: NodeType::Isp,
-            x: 220.0,
-            y: 52.0,
+            x: 240.0,
+            y: 36.0,
             rack_id: None,
             rack_u: None,
             hardware: HardwareSpec {
@@ -2353,17 +2444,17 @@ pub fn create_seed_simulation() -> NetworkSimulation {
             services: vec![],
             employee_id: None,
             status: NodeStatus::Online,
-            description: Some("Enlace WAN corporativo (100 Mbps)".into()),
+            description: Some("Acometida WAN Fibra TelInfra (B1 · demarc-telinfra / odf-fibra)".into()),
             hardware_build: None,
             bios: None,
         },
         NetworkNode {
             id: "router-01".into(),
             hostname: "router-01".into(),
-            name: "Router Principal".into(),
+            name: "Router / FW (PB)".into(),
             node_type: NodeType::Router,
-            x: 220.0,
-            y: 162.0,
+            x: 240.0,
+            y: 126.0,
             rack_id: Some("rack-01".into()),
             rack_u: Some(1),
             hardware: HardwareSpec {
@@ -2395,17 +2486,17 @@ pub fn create_seed_simulation() -> NetworkSimulation {
             services: vec![],
             employee_id: None,
             status: NodeStatus::Online,
-            description: Some("Gateway LAN 192.168.10.0/24".into()),
+            description: Some("Gateway LAN 192.168.10.0/24 · Rack A1 (PB)".into()),
             hardware_build: None,
             bios: None,
         },
         NetworkNode {
             id: "sw-core".into(),
-            hostname: "sw-core".into(),
-            name: "Switch Core".into(),
+            hostname: "sw-core-01".into(),
+            name: "SW-CORE-01 (MDF)".into(),
             node_type: NodeType::Switch,
-            x: 220.0,
-            y: 274.0,
+            x: 240.0,
+            y: 218.0,
             rack_id: Some("rack-01".into()),
             rack_u: Some(2),
             hardware: HardwareSpec {
@@ -2423,17 +2514,73 @@ pub fn create_seed_simulation() -> NetworkSimulation {
             services: vec![],
             employee_id: None,
             status: NodeStatus::Online,
-            description: Some("Switch L2 24 puertos Gigabit".into()),
+            description: Some("Switch Core MDF · Rack A1 (PB) · Troncales hacia SW-ACC-01 y SW-ACC-02".into()),
+            hardware_build: None,
+            bios: None,
+        },
+        NetworkNode {
+            id: "sw-acc-01".into(),
+            hostname: "sw-acc-01".into(),
+            name: "SW-ACC-01 (PB/B1)".into(),
+            node_type: NodeType::Switch,
+            x: 468.0,
+            y: 218.0,
+            rack_id: Some("rack-01".into()),
+            rack_u: Some(4),
+            hardware: HardwareSpec {
+                cpu_cores: 1,
+                cpu_mhz: 600,
+                ram_mb: 256,
+                base_os_ram_mb: 96,
+                nic_slots: 24,
+                cost: 240,
+            },
+            interfaces: vec![],
+            routes: vec![],
+            firewall_rules: vec![],
+            dns: None,
+            services: vec![],
+            employee_id: None,
+            status: NodeStatus::Online,
+            description: Some("Switch Acceso L2 24p · Rack A1 · Patch Panel P1 + Lab B1 (VLAN 99)".into()),
+            hardware_build: None,
+            bios: None,
+        },
+        NetworkNode {
+            id: "sw-acc-02".into(),
+            hostname: "sw-acc-02".into(),
+            name: "SW-ACC-02 (P2 IDF)".into(),
+            node_type: NodeType::Switch,
+            x: 468.0,
+            y: 126.0,
+            rack_id: Some("rack-c1".into()),
+            rack_u: Some(1),
+            hardware: HardwareSpec {
+                cpu_cores: 1,
+                cpu_mhz: 600,
+                ram_mb: 256,
+                base_os_ram_mb: 96,
+                nic_slots: 24,
+                cost: 260,
+            },
+            interfaces: vec![],
+            routes: vec![],
+            firewall_rules: vec![],
+            dns: None,
+            services: vec![],
+            employee_id: None,
+            status: NodeStatus::Online,
+            description: Some("Switch Acceso L2 24p · Rack C1 (IDF-2 · P2) · Trunk Fibra 10G a SW-CORE-01".into()),
             hardware_build: None,
             bios: None,
         },
         NetworkNode {
             id: "pc-04".into(),
             hostname: "pc-04".into(),
-            name: "PC-04 · Ana G.".into(),
+            name: "PC-04 · Ing. Mendoza".into(),
             node_type: NodeType::Pc,
-            x: 492.0,
-            y: 256.0,
+            x: 468.0,
+            y: 318.0,
             rack_id: None,
             rack_u: None,
             hardware: HardwareSpec::default(),
@@ -2456,9 +2603,9 @@ pub fn create_seed_simulation() -> NetworkSimulation {
             firewall_rules: vec![],
             dns: Some("192.168.10.50".into()),
             services: vec![],
-            employee_id: Some("emp-ana".into()),
+            employee_id: Some("emp-mendoza".into()),
             status: NodeStatus::Online,
-            description: Some("Estación Ubuntu de desarrollo de Ana García".into()),
+            description: Some("Estación de trabajo del Ing. Mendoza (Dirección / Jefe)".into()),
             hardware_build: None,
             bios: None,
         },
@@ -2467,8 +2614,8 @@ pub fn create_seed_simulation() -> NetworkSimulation {
             hostname: "pc-05".into(),
             name: "PC-05 · Luis P.".into(),
             node_type: NodeType::Pc,
-            x: 492.0,
-            y: 376.0,
+            x: 468.0,
+            y: 406.0,
             rack_id: None,
             rack_u: None,
             hardware: HardwareSpec::default(),
@@ -2497,8 +2644,8 @@ pub fn create_seed_simulation() -> NetworkSimulation {
             hostname: "srv-01".into(),
             name: "SRV-01 (Tickets)".into(),
             node_type: NodeType::Server,
-            x: 220.0,
-            y: 398.0,
+            x: 240.0,
+            y: 356.0,
             rack_id: Some("rack-01".into()),
             rack_u: Some(3),
             hardware: HardwareSpec {
@@ -2562,7 +2709,7 @@ pub fn create_seed_simulation() -> NetworkSimulation {
     let links = vec![
         NetworkLink {
             id: "link-isp-router".into(),
-            name: "Enlace WAN TelInfra".into(),
+            name: "Troncal WAN Fibra · B1 ODF ↔ PB Rack A1".into(),
             from: "isp-telinfra".into(),
             to: "router-01".into(),
             bandwidth_mbps: 100,
@@ -2572,7 +2719,7 @@ pub fn create_seed_simulation() -> NetworkSimulation {
         },
         NetworkLink {
             id: "link-router-sw".into(),
-            name: "Troncal Router ↔ Switch".into(),
+            name: "Troncal Router ↔ SW-CORE-01".into(),
             from: "router-01".into(),
             to: "sw-core".into(),
             bandwidth_mbps: 1000,
@@ -2581,9 +2728,29 @@ pub fn create_seed_simulation() -> NetworkSimulation {
             connected: true,
         },
         NetworkLink {
-            id: "link-sw-pc04".into(),
-            name: "Puerto 4 · PC-04".into(),
+            id: "link-core-acc01".into(),
+            name: "Uplink MDF · SW-CORE-01 ↔ SW-ACC-01 (PB/B1)".into(),
             from: "sw-core".into(),
+            to: "sw-acc-01".into(),
+            bandwidth_mbps: 1000,
+            traffic_mbps: 55.0,
+            base_latency_ms: 0.8,
+            connected: true,
+        },
+        NetworkLink {
+            id: "link-core-acc02".into(),
+            name: "Trunk Fibra 10G · PB SW-CORE-01 ↔ P2 SW-ACC-02".into(),
+            from: "sw-core".into(),
+            to: "sw-acc-02".into(),
+            bandwidth_mbps: 10000,
+            traffic_mbps: 35.0,
+            base_latency_ms: 0.6,
+            connected: true,
+        },
+        NetworkLink {
+            id: "link-sw-pc04".into(),
+            name: "Patch P1-05 · SW-ACC-01 ↔ PC-04 (Jefe)".into(),
+            from: "sw-acc-01".into(),
             to: "pc-04".into(),
             bandwidth_mbps: 1000,
             traffic_mbps: 45.0,
@@ -2592,8 +2759,8 @@ pub fn create_seed_simulation() -> NetworkSimulation {
         },
         NetworkLink {
             id: "link-sw-pc05".into(),
-            name: "Puerto 5 · PC-05".into(),
-            from: "sw-core".into(),
+            name: "Patch P1-07 · SW-ACC-01 ↔ PC-05 (Ventas)".into(),
+            from: "sw-acc-01".into(),
             to: "pc-05".into(),
             bandwidth_mbps: 1000,
             traffic_mbps: 10.0,
@@ -2602,7 +2769,7 @@ pub fn create_seed_simulation() -> NetworkSimulation {
         },
         NetworkLink {
             id: "link-sw-srv01".into(),
-            name: "Puerto 1 · SRV-01".into(),
+            name: "Puerto 1 · SW-CORE-01 ↔ SRV-01".into(),
             from: "sw-core".into(),
             to: "srv-01".into(),
             bandwidth_mbps: 1000,
@@ -2614,10 +2781,10 @@ pub fn create_seed_simulation() -> NetworkSimulation {
 
     let employees = vec![
         Employee {
-            id: "emp-ana".into(),
-            name: "Ana García".into(),
-            role: "Desarrolladora Backend".into(),
-            department: "Ingeniería".into(),
+            id: "emp-mendoza".into(),
+            name: "Ing. Mendoza".into(),
+            role: "Director / Jefe".into(),
+            department: "Dirección".into(),
             node_id: "pc-04".into(),
         },
         Employee {
@@ -2768,7 +2935,7 @@ pub fn create_seed_simulation() -> NetworkSimulation {
             cost: 75,
             status: AssetStatus::Installed,
             assigned_node_id: Some("pc-04".into()),
-            assigned_node_name: Some("PC-04 · Ana G.".into()),
+            assigned_node_name: Some("PC-04 · Ing. Mendoza".into()),
             purchased_at: "Día 1".into(),
             installed_at: Some("Día 1".into()),
             ram_delta_mb: Some(2048),
@@ -2788,7 +2955,7 @@ pub fn create_seed_simulation() -> NetworkSimulation {
             cost: 110,
             status: AssetStatus::Installed,
             assigned_node_id: Some("pc-04".into()),
-            assigned_node_name: Some("PC-04 · Ana G.".into()),
+            assigned_node_name: Some("PC-04 · Ing. Mendoza".into()),
             purchased_at: "Día 1".into(),
             installed_at: Some("Día 1".into()),
             ram_delta_mb: None,

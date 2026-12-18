@@ -189,7 +189,7 @@ export const MANUAL_MODULES: ManualModule[] = [
           {
             id: 'case-net01-no-link',
             title: 'Un equipo cableado físicamente aún no tiene red',
-            symptom: 'El cable aparece conectado al Switch Core, pero el equipo muestra error.',
+            symptom: 'El cable aparece conectado al Switch de Acceso, pero el equipo muestra error.',
             cause: 'El enlace físico (Capa 1) no basta: sin una dirección IPv4 configurada (Capa 3) el equipo no puede comunicarse.',
             steps: [
               'Comprueba en el Mapa de Red que el cable no esté punteado (desconectado).',
@@ -233,7 +233,7 @@ export const MANUAL_MODULES: ManualModule[] = [
               headers: ['Equipo', 'Dirección IP', 'Rol en la red'],
               rows: [
                 ['`router-01`', '`192.168.10.1`', 'Gateway LAN (Router principal)'],
-                ['`pc-04`', '`192.168.10.20`', 'Estación de Ana García'],
+                ['`pc-04`', '`192.168.10.20`', 'Estación de Ing. Mendoza (Jefe)'],
                 ['`pc-05`', '`192.168.10.21` *(sugerida)*', 'Estación nueva de Luis Pérez'],
                 ['`srv-01`', '`192.168.10.50`', 'Servidor de Tickets (`HTTP:443`)'],
               ],

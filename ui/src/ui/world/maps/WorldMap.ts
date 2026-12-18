@@ -184,8 +184,19 @@ export class WorldMap {
     return false;
   }
 
-  private toInteractableAt(obj: WorldObject, tx: number, ty: number): WorldInteractable | null {
+  private toInteractableAt(
+    obj: WorldObject,
+    tx: number,
+    ty: number,
+    px: number,
+    py: number,
+  ): WorldInteractable | null {
     if (!obj.interactable) return null;
+    if (obj.interactable.kind === 'wall-jack') {
+      const playerRoom = this.getRoomAt(px, py)?.id;
+      const objRoom = this.getRoomAt(tx, ty)?.id;
+      if (playerRoom && objRoom && playerRoom !== objRoom) return null;
+    }
     return {
       id: obj.id,
       kind: obj.interactable.kind,
@@ -211,18 +222,34 @@ export class WorldMap {
 
     const worldObjFront = this.getObjectAt(fx, fy);
     if (worldObjFront) {
-      const hit = this.toInteractableAt(worldObjFront, fx, fy);
+      const hit = this.toInteractableAt(worldObjFront, fx, fy, px, py);
       if (hit) return { kind: 'object', target: hit };
     }
 
     const objFront = this.interactables.find((o) => o.x === fx && o.y === fy);
     if (objFront) return { kind: 'object', target: objFront };
 
+    // Reach wall-jacks mounted directly behind an adjacent 1x1 PC or 3x2 desk when facing the wall (up/down)
+    if (dir === 'up' || dir === 'down') {
+      for (const sideDx of [-1, 1, -2, 2]) {
+        if (Math.abs(sideDx) === 2) {
+          const midObj = this.getObjectAt(px + Math.sign(sideDx), py);
+          if (!midObj) continue;
+        }
+        const diagObj = this.getObjectAt(px + sideDx, fy);
+        if (diagObj?.interactable?.kind === 'wall-jack') {
+          const hit = this.toInteractableAt(diagObj, px + sideDx, fy, px, py);
+          if (hit) return { kind: 'object', target: hit };
+        }
+      }
+    }
+
     const adj = [
       { x: px, y: py - 1 },
       { x: px, y: py + 1 },
       { x: px - 1, y: py },
       { x: px + 1, y: py },
+      { x: px, y: py },
     ];
     for (const pos of adj) {
       const n = this.getNpcAt(pos.x, pos.y);
@@ -230,7 +257,7 @@ export class WorldMap {
 
       const wObj = this.getObjectAt(pos.x, pos.y);
       if (wObj) {
-        const hit = this.toInteractableAt(wObj, pos.x, pos.y);
+        const hit = this.toInteractableAt(wObj, pos.x, pos.y, px, py);
         if (hit) return { kind: 'object', target: hit };
       }
 

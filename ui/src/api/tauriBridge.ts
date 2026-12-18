@@ -35,6 +35,14 @@ export interface UserProfileDto {
   created_at: string;
 }
 
+export interface SaveSlotSummaryDto {
+  id: string;
+  user_id: string;
+  mission_id: string;
+  slot_name: string;
+  updated_at: string;
+}
+
 export interface BackendCommandResult {
   ok: boolean;
   output: string[];
@@ -381,6 +389,25 @@ export const tauriApi = {
     };
   },
   logoutUser: () => invoke<void>('logout_user'),
+  listSaveSlots: (userId: string) =>
+    invoke<SaveSlotSummaryDto[]>('list_save_slots', { userId }),
+  loadSaveSlot: async (userId: string, missionId: string, slotName: string) => {
+    const res = await invoke<{
+      user: UserProfileDto;
+      state: RawSimulationSnapshot;
+      read_manual_topics: string[];
+    }>('load_save_slot', { userId, missionId, slotName });
+    return {
+      user: res.user,
+      state: mapSnapshot(res.state),
+      readManualTopics: res.read_manual_topics,
+    };
+  },
+  saveNamedSlot: (slotName: string) =>
+    invoke<SaveSlotSummaryDto>('save_named_slot', { slotName }),
+  deleteSaveSlot: (slotId: string) =>
+    invoke<boolean>('delete_save_slot', { slotId }),
+  exitApp: () => invoke<void>('exit_app'),
   setUserTheme: (theme: string) => invoke<void>('set_user_theme', { theme }),
   getReadManualTopics: (userId: string) =>
     invoke<string[]>('get_read_manual_topics', { userId }),

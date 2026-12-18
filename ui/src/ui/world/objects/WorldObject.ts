@@ -4,7 +4,8 @@ export type InteractableKind =
   | 'workbench'
   | 'warehouse'
   | 'employee-pc'
-  | 'wall-jack';
+  | 'wall-jack'
+  | 'stairs';
 
 export type WorldObjectTier = 1 | 2 | 3;
 
@@ -25,6 +26,8 @@ export interface WorldObjectConfig {
   solid?: boolean;
   tier?: WorldObjectTier;
   upgradable?: boolean;
+  displayLabel?: string;
+  portLabel?: string;
   interactable?: WorldObjectInteraction;
 }
 
@@ -43,6 +46,8 @@ export class WorldObject {
   readonly solid: boolean;
   tier: WorldObjectTier;
   readonly upgradable: boolean;
+  displayLabel?: string;
+  portLabel?: string;
   interactable?: WorldObjectInteraction;
 
   constructor(cfg: WorldObjectConfig) {
@@ -56,6 +61,8 @@ export class WorldObject {
     this.solid = cfg.solid ?? true;
     this.tier = cfg.tier ?? 1;
     this.upgradable = cfg.upgradable ?? false;
+    this.displayLabel = cfg.displayLabel;
+    this.portLabel = cfg.portLabel;
     this.interactable = cfg.interactable;
   }
 

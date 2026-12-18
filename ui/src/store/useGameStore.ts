@@ -3,6 +3,7 @@ import {
   isTauriRuntime,
   mapPacket,
   tauriApi,
+  type SaveSlotSummaryDto,
   type UserProfileDto,
 } from '../api/tauriBridge';
 import { MANUAL_MODULES, type ManualModule } from '../data/manual';
@@ -23,11 +24,12 @@ import type {
 } from '../types/domain';
 
 export type WorkspaceId = 1 | 2 | 3;
+export type FloorId = 'basement' | 'main-company' | 'floor-2';
 export type SingletonWindowId = 'browser' | 'topology' | 'directory' | 'itroom';
 export type TerminalWindowId = `terminal:${string}`;
 export type WindowId = SingletonWindowId | TerminalWindowId;
 export type BrowserTab = 'home' | 'tickets' | 'store' | 'inventory' | 'directory' | 'services';
-export type TopologyLayer = 'topology' | 'traffic' | 'physical';
+export type TopologyLayer = 'topology' | 'traffic' | 'patchpanel' | 'physical';
 export type ThemeId = 'studio' | 'paper';
 
 export function getWindowWorkspace(id: WindowId): WorkspaceId {
@@ -139,6 +141,7 @@ interface GameState {
   clockLabel: string;
 
   appMode: 'world' | 'os' | 'employee-pc';
+  currentFloor: FloorId;
   activeEmployeeNodeId: string | null;
   worldIntroDone: boolean;
   worldPlayerPos: { x: number; y: number; dir: 'up' | 'down' | 'left' | 'right' };
@@ -155,7 +158,7 @@ interface GameState {
     heightTiles?: number;
     upgradable?: boolean;
     interactable?: {
-      kind: 'sysadmin-os' | 'rack' | 'workbench' | 'warehouse' | 'employee-pc' | 'wall-jack';
+      kind: 'sysadmin-os' | 'rack' | 'workbench' | 'warehouse' | 'employee-pc' | 'wall-jack' | 'stairs';
       label: string;
       targetId?: string;
     };
@@ -190,6 +193,11 @@ interface GameState {
   login: (username: string, password: string) => Promise<boolean>;
   register: (username: string, displayName: string, password: string) => Promise<boolean>;
   logout: () => Promise<void>;
+  listSaveSlots: (userId: string) => Promise<SaveSlotSummaryDto[]>;
+  loadSaveSlot: (userId: string, missionId: string, slotName: string) => Promise<boolean>;
+  saveNamedSlot: (slotName: string) => Promise<{ ok: boolean; message: string; slot?: SaveSlotSummaryDto }>;
+  deleteSaveSlot: (slotId: string) => Promise<{ ok: boolean; message: string }>;
+  exitApp: () => Promise<{ ok: boolean; message?: string }>;
   clearAuthError: () => void;
   setTheme: (theme: ThemeId) => void;
   toggleTheme: () => void;
@@ -200,6 +208,7 @@ interface GameState {
   toggleManualTopicRead: (topicId: string) => void;
 
   setAppMode: (mode: 'world' | 'os' | 'employee-pc') => void;
+  setCurrentFloor: (floor: FloorId) => void;
   enterEmployeePc: (nodeId: string) => void;
   setWorldIntroDone: (done: boolean) => void;
   setWorldPlayerPos: (pos: { x: number; y: number; dir: 'up' | 'down' | 'left' | 'right' }) => void;
@@ -321,6 +330,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   authError: null,
   authLoading: false,
   appMode: 'world',
+  currentFloor: 'main-company',
   activeEmployeeNodeId: null,
   worldIntroDone: false,
   worldPlayerPos: { x: 13, y: 17, dir: 'up' },
@@ -464,15 +474,16 @@ export const useGameStore = create<GameState>((set, get) => ({
       const users = await tauriApi.listUsers();
       set({
         authLoading: false,
-  appMode: 'world',
-  activeEmployeeNodeId: null,
-  worldIntroDone: false,
-  worldPlayerPos: { x: 13, y: 17, dir: 'up' },
-  worldObjectPositions: {},
-  worldObjectTiers: {},
-  worldTileOverrides: {},
-  worldCustomObjects: [],
-  carryingWorkbenchId: null,
+        appMode: 'world',
+        currentFloor: 'main-company',
+        activeEmployeeNodeId: null,
+        worldIntroDone: false,
+        worldPlayerPos: { x: 13, y: 17, dir: 'up' },
+        worldObjectPositions: {},
+        worldObjectTiers: {},
+        worldTileOverrides: {},
+        worldCustomObjects: [],
+        carryingWorkbenchId: null,
         authError: null,
         users,
         currentUser: payload.user,
@@ -483,6 +494,8 @@ export const useGameStore = create<GameState>((set, get) => ({
         employees: payload.state.employees,
         tickets: payload.state.tickets,
         assets: payload.state.assets,
+        workbenchBuilds: payload.state.workbenchBuilds,
+        racks: payload.state.racks,
         health: payload.state.health,
         budget: payload.state.budget,
         readManualTopics: payload.readManualTopics,
@@ -510,20 +523,46 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   register: async (username, displayName, password) => {
     set({ authLoading: true, authError: null });
+    if (!isTauriRuntime()) {
+      const cleanUser = username.trim().toLowerCase() || 'sysadmin';
+      const cleanName = displayName.trim() || cleanUser;
+      const guestUser: UserProfileDto = {
+        id: `local-${Date.now()}`,
+        username: cleanUser,
+        display_name: cleanName,
+        theme: 'studio',
+        created_at: new Date().toISOString(),
+      };
+      set((s) => ({
+        authLoading: false,
+        authError: null,
+        appMode: 'world',
+        currentFloor: 'main-company',
+        activeEmployeeNodeId: null,
+        worldIntroDone: false,
+        worldPlayerPos: { x: 13, y: 17, dir: 'up' },
+        carryingWorkbenchId: null,
+        users: [...s.users, guestUser],
+        currentUser: guestUser,
+        activeUserId: guestUser.id,
+      }));
+      return true;
+    }
     try {
       const payload = await tauriApi.registerUser(username, displayName, password);
       const users = await tauriApi.listUsers();
       set({
         authLoading: false,
-  appMode: 'world',
-  activeEmployeeNodeId: null,
-  worldIntroDone: false,
-  worldPlayerPos: { x: 13, y: 17, dir: 'up' },
-  worldObjectPositions: {},
-  worldObjectTiers: {},
-  worldTileOverrides: {},
-  worldCustomObjects: [],
-  carryingWorkbenchId: null,
+        appMode: 'world',
+        currentFloor: 'main-company',
+        activeEmployeeNodeId: null,
+        worldIntroDone: false,
+        worldPlayerPos: { x: 13, y: 17, dir: 'up' },
+        worldObjectPositions: {},
+        worldObjectTiers: {},
+        worldTileOverrides: {},
+        worldCustomObjects: [],
+        carryingWorkbenchId: null,
         authError: null,
         users,
         currentUser: payload.user,
@@ -534,6 +573,8 @@ export const useGameStore = create<GameState>((set, get) => ({
         employees: payload.state.employees,
         tickets: payload.state.tickets,
         assets: payload.state.assets,
+        workbenchBuilds: payload.state.workbenchBuilds,
+        racks: payload.state.racks,
         health: payload.state.health,
         budget: payload.state.budget,
         readManualTopics: [],
@@ -570,6 +611,127 @@ export const useGameStore = create<GameState>((set, get) => ({
       terminalEditor: {},
       activePackets: [],
     });
+  },
+
+  listSaveSlots: async (userId) => {
+    if (!isTauriRuntime()) return [];
+    try {
+      return await tauriApi.listSaveSlots(userId);
+    } catch (err) {
+      set({ authError: String(err) });
+      return [];
+    }
+  },
+
+  loadSaveSlot: async (userId, missionId, slotName) => {
+    if (!isTauriRuntime()) {
+      set({ authError: 'Backend Rust no conectado. Ejecuta la app con Tauri para cargar partidas.' });
+      return false;
+    }
+    set({ authLoading: true, authError: null });
+    try {
+      const payload = await tauriApi.loadSaveSlot(userId, missionId, slotName);
+      const users = await tauriApi.listUsers();
+      set({
+        authLoading: false,
+        authError: null,
+        appMode: 'world',
+        currentFloor: 'main-company',
+        activeEmployeeNodeId: null,
+        worldIntroDone: false,
+        worldPlayerPos: { x: 13, y: 17, dir: 'up' },
+        worldObjectPositions: {},
+        worldObjectTiers: {},
+        worldTileOverrides: {},
+        worldCustomObjects: [],
+        carryingWorkbenchId: null,
+        users,
+        currentUser: payload.user,
+        activeUserId: payload.user.id,
+        theme: payload.user.theme === 'paper' ? 'paper' : 'studio',
+        nodes: payload.state.nodes,
+        links: payload.state.links,
+        employees: payload.state.employees,
+        tickets: payload.state.tickets,
+        assets: payload.state.assets,
+        workbenchBuilds: payload.state.workbenchBuilds,
+        racks: payload.state.racks,
+        health: payload.state.health,
+        budget: payload.state.budget,
+        readManualTopics: payload.readManualTopics,
+        terminalSessions: {},
+        terminalHistory: {},
+        terminalCwd: {},
+        terminalEditor: {},
+        activePackets: [],
+        logs: [
+          {
+            id: nextLogId(),
+            timestamp: Date.now(),
+            level: 'SUCCESS',
+            source: 'SAVE',
+            message: `Savepoint "${slotName}" cargado para ${payload.user.display_name}.`,
+          },
+        ],
+      });
+      return true;
+    } catch (err) {
+      set({ authLoading: false, authError: String(err) });
+      return false;
+    }
+  },
+
+  saveNamedSlot: async (slotName) => {
+    if (!isTauriRuntime()) {
+      return { ok: false, message: 'Backend Rust no conectado.' };
+    }
+    try {
+      const slot = await tauriApi.saveNamedSlot(slotName);
+      set((s) => ({
+        logs: [
+          ...s.logs,
+          {
+            id: nextLogId(),
+            timestamp: Date.now(),
+            level: 'SUCCESS',
+            source: 'SAVE',
+            message: `Savepoint "${slot.slot_name}" guardado correctamente.`,
+          },
+        ],
+      }));
+      return { ok: true, message: `Savepoint "${slot.slot_name}" guardado.`, slot };
+    } catch (err) {
+      return { ok: false, message: String(err) };
+    }
+  },
+
+  deleteSaveSlot: async (slotId) => {
+    if (!isTauriRuntime()) {
+      return { ok: false, message: 'Backend Rust no conectado.' };
+    }
+    try {
+      const deleted = await tauriApi.deleteSaveSlot(slotId);
+      return deleted
+        ? { ok: true, message: 'Savepoint eliminado.' }
+        : { ok: false, message: 'No se encontró el savepoint a eliminar.' };
+    } catch (err) {
+      return { ok: false, message: String(err) };
+    }
+  },
+
+  exitApp: async () => {
+    if (!isTauriRuntime()) {
+      return {
+        ok: false,
+        message: 'Ejecutando en navegador web: cierra esta pestaña para salir de la aplicación.',
+      };
+    }
+    try {
+      await tauriApi.exitApp();
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, message: String(err) };
+    }
   },
 
   setTheme: (theme) => {
@@ -625,6 +787,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   },
 
   setAppMode: (mode) => set({ appMode: mode }),
+  setCurrentFloor: (floor) => set({ currentFloor: floor }),
   enterEmployeePc: (nodeId) => set({ appMode: 'employee-pc', activeEmployeeNodeId: nodeId }),
   setWorldIntroDone: (done) => set({ worldIntroDone: done }),
   setWorldPlayerPos: (pos) => set({ worldPlayerPos: pos }),

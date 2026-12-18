@@ -1,9 +1,8 @@
 import { useEffect } from 'react';
-import { isTauriRuntime } from './api/tauriBridge';
 import { useGameStore } from './store';
 import { Desktop } from './ui/Desktop';
 import { EmployeeDesktop } from './ui/EmployeeDesktop';
-import { LoginScreen } from './ui/LoginScreen';
+import { MainMenuScreen } from './ui/MainMenuScreen';
 import { CompanyWorld2D } from './ui/world/CompanyWorld2D';
 
 export function App() {
@@ -15,8 +14,8 @@ export function App() {
     void initBackend();
   }, [initBackend]);
 
-  if (isTauriRuntime() && !currentUser) {
-    return <LoginScreen />;
+  if (!currentUser) {
+    return <MainMenuScreen />;
   }
 
   if (appMode === 'world') {

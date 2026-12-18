@@ -48,6 +48,15 @@ pub struct SaveSlot {
     pub updated_at: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SaveSlotSummary {
+    pub id: String,
+    pub user_id: String,
+    pub mission_id: String,
+    pub slot_name: String,
+    pub updated_at: String,
+}
+
 /// Pure-Rust SHA-256 implementation for password hashing without external crypto crates.
 fn sha256_hex(input: &[u8]) -> String {
     const K: [u32; 64] = [
@@ -317,6 +326,25 @@ impl Storage {
         Ok(users)
     }
 
+    pub fn get_user_by_id(&self, user_id: &str) -> Result<Option<UserProfile>> {
+        self.conn
+            .query_row(
+                "SELECT id, username, display_name, theme, created_at FROM users WHERE id = ?1",
+                params![user_id],
+                |row| {
+                    Ok(UserProfile {
+                        id: row.get(0)?,
+                        username: row.get(1)?,
+                        display_name: row.get(2)?,
+                        theme: row.get(3)?,
+                        created_at: row.get(4)?,
+                    })
+                },
+            )
+            .optional()
+            .map_err(StorageError::from)
+    }
+
     pub fn set_user_theme(&self, user_id: &str, theme: &str) -> Result<()> {
         self.conn.execute(
             "UPDATE users SET theme = ?1 WHERE id = ?2",
@@ -406,6 +434,34 @@ impl Storage {
             .optional()
             .map_err(StorageError::from)
     }
+
+    pub fn list_save_slots(&self, user_id: &str) -> Result<Vec<SaveSlotSummary>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, user_id, mission_id, slot_name, updated_at FROM save_slots WHERE user_id = ?1 ORDER BY updated_at DESC",
+        )?;
+        let rows = stmt.query_map(params![user_id], |row| {
+            Ok(SaveSlotSummary {
+                id: row.get(0)?,
+                user_id: row.get(1)?,
+                mission_id: row.get(2)?,
+                slot_name: row.get(3)?,
+                updated_at: row.get(4)?,
+            })
+        })?;
+        let mut slots = Vec::new();
+        for s in rows {
+            slots.push(s?);
+        }
+        Ok(slots)
+    }
+
+    pub fn delete_save_slot(&self, slot_id: &str) -> Result<bool> {
+        let affected = self.conn.execute(
+            "DELETE FROM save_slots WHERE id = ?1",
+            params![slot_id],
+        )?;
+        Ok(affected > 0)
+    }
 }
 
 #[cfg(test)]
@@ -433,5 +489,16 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(loaded.snapshot_json, "{\"budget\":2500}");
+
+        let manual = storage
+            .save_snapshot(&user.id, "default", "checkpoint-1", "{\"budget\":1800}")
+            .unwrap();
+        let listed = storage.list_save_slots(&user.id).unwrap();
+        assert_eq!(listed.len(), 2);
+        assert_eq!(listed[0].slot_name, "checkpoint-1");
+
+        assert!(storage.delete_save_slot(&manual.id).unwrap());
+        assert_eq!(storage.list_save_slots(&user.id).unwrap().len(), 1);
+        assert!(storage.get_user_by_id(&user.id).unwrap().is_some());
     }
 }

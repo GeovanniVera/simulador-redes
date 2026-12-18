@@ -6,7 +6,7 @@ use sim_core::{
     WorkbenchBuild,
 };
 use sim_missions::{load_catalog_from_file, load_manual_from_dir, ManualModule};
-use sim_storage::{Storage, UserProfile};
+use sim_storage::{SaveSlotSummary, Storage, UserProfile};
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -218,6 +218,121 @@ fn logout_user(state: State<'_, AppState>) -> Result<(), String> {
     let mut active = state.active_user.lock().map_err(|e| e.to_string())?;
     *active = None;
     Ok(())
+}
+
+#[tauri::command]
+fn list_save_slots(
+    state: State<'_, AppState>,
+    user_id: String,
+) -> Result<Vec<SaveSlotSummary>, String> {
+    let storage = state.storage.lock().map_err(|e| e.to_string())?;
+    storage
+        .list_save_slots(&user_id)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn load_save_slot(
+    state: State<'_, AppState>,
+    user_id: String,
+    mission_id: String,
+    slot_name: String,
+) -> Result<SessionPayload, String> {
+    let (user, saved, read_topics) = {
+        let storage = state.storage.lock().map_err(|e| e.to_string())?;
+        let user = storage
+            .get_user_by_id(&user_id)
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| "Usuario no encontrado.".to_string())?;
+        let saved = storage
+            .load_snapshot(&user_id, &mission_id, &slot_name)
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| format!("Savepoint '{slot_name}' no encontrado."))?;
+        let read_topics = storage
+            .get_read_manual_topics(&user.id)
+            .map_err(|e| e.to_string())?;
+        (user, saved, read_topics)
+    };
+
+    let mut persisted: PersistedGameState = serde_json::from_str(&saved.snapshot_json)
+        .map_err(|e| format!("Error leyendo snapshot guardado: {e}"))?;
+    persisted.sim.backfill_initial_racks_and_assets();
+
+    let snap = build_snapshot(&persisted.sim, persisted.budget);
+
+    {
+        let mut sim = state.sim.lock().map_err(|e| e.to_string())?;
+        *sim = persisted.sim;
+    }
+    {
+        let mut budget = state.budget.lock().map_err(|e| e.to_string())?;
+        *budget = persisted.budget;
+    }
+    {
+        let mut active = state.active_user.lock().map_err(|e| e.to_string())?;
+        *active = Some(user.clone());
+    }
+
+    Ok(SessionPayload {
+        user,
+        state: snap,
+        read_manual_topics: read_topics,
+    })
+}
+
+#[tauri::command]
+fn save_named_slot(
+    state: State<'_, AppState>,
+    slot_name: String,
+) -> Result<SaveSlotSummary, String> {
+    let clean_name = slot_name.trim();
+    if clean_name.is_empty() {
+        return Err("El nombre del savepoint no puede estar vacío.".to_string());
+    }
+
+    let user = {
+        let active = state.active_user.lock().map_err(|e| e.to_string())?;
+        active
+            .clone()
+            .ok_or_else(|| "No hay una sesión de usuario activa.".to_string())?
+    };
+
+    let json = {
+        let sim = state.sim.lock().map_err(|e| e.to_string())?;
+        let budget = *state.budget.lock().map_err(|e| e.to_string())?;
+        let payload = PersistedGameState {
+            sim: sim.clone(),
+            budget,
+        };
+        serde_json::to_string(&payload).map_err(|e| e.to_string())?
+    };
+
+    let storage = state.storage.lock().map_err(|e| e.to_string())?;
+    let slot = storage
+        .save_snapshot(&user.id, "default", clean_name, &json)
+        .map_err(|e| e.to_string())?;
+
+    Ok(SaveSlotSummary {
+        id: slot.id,
+        user_id: slot.user_id,
+        mission_id: slot.mission_id,
+        slot_name: slot.slot_name,
+        updated_at: slot.updated_at,
+    })
+}
+
+#[tauri::command]
+fn delete_save_slot(state: State<'_, AppState>, slot_id: String) -> Result<bool, String> {
+    let storage = state.storage.lock().map_err(|e| e.to_string())?;
+    storage
+        .delete_save_slot(&slot_id)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn exit_app(app: tauri::AppHandle, state: State<'_, AppState>) {
+    let _ = autosave(&state);
+    app.exit(0);
 }
 
 #[tauri::command]
@@ -793,6 +908,11 @@ pub fn run() {
             register_user,
             login_user,
             logout_user,
+            list_save_slots,
+            load_save_slot,
+            save_named_slot,
+            delete_save_slot,
+            exit_app,
             set_user_theme,
             get_simulation_state,
             run_terminal_command,
